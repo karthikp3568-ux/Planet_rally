@@ -5,6 +5,14 @@
 <title>Planet Rally</title>
 <meta name="claude:search" content="A 3D space car game. Explore nine planets as real drivable worlds with cities, bridges, tunnels and stadiums. Race 45 planet roads in circuit races, time trials, drift, survival and championships, or fly past the planets and jump over asteroids. Race friends live in rooms. Design the car for free and tune it. The single player story, The Last Light, has 53 missions in the same worlds, spoken character voices and a car that gains a new part from every planet. Earn EXP and climb ranks from Bronze to Diamond. Settings for keys, controller, graphics, sound and accessibility.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Race cars between nine planets, explore their worlds and relight the Sun. A free 3D racing game that runs in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Planet Rally">
+<meta property="og:description" content="Race cars between nine planets, explore their worlds and relight the Sun. A free 3D racing game that runs in your browser.">
+<meta property="og:url" content="https://karthikp3568-ux.github.io/Planet_rally/">
+<meta property="og:image" content="https://karthikp3568-ux.github.io/Planet_rally/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='10' fill='%23ff5a3c'/%3E%3Cellipse cx='16' cy='16' rx='15' ry='4' fill='none' stroke='%23a9cfcb' stroke-width='2.5' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Figtree:wght@500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#04171b;--ink:#eefaf6;--soft:#a9cfcb;--hot:#ff5a3c;--panel:#07252bee}
@@ -1625,6 +1633,7 @@ function showDriver() {
 
 // ---------- online services ----------
 const GAME_URL = 'https://claude.ai/artifact/SD6nYY4Z7ANAqnYgTVHzsn';
+const WEB = !window.claude?.use; // a public copy, outside Claude: no rooms or shared leaderboard yet
 const use = n => window.claude?.use ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null);
 let db = null, lobby = null, uid = null, editor = false, boardRows = [], boardState = 'Loading the leaderboard…', boardLive = false, chain = Promise.resolve();
 let room = null, code = '', joinNo = 1, opts = { level: 1, laps: 3, bots: true, open: true }, lastGo = '', joining = false, lobbyDead = false;
@@ -1671,7 +1680,7 @@ function drawFriends() {
   const on = !!lobby && !lobbyDead, list = openRooms(), n = people(lobby).length;
   $('online').textContent = on ? (n > 1 ? `${n} players online now` : 'You are the only player online right now') : '';
   $('create').disabled = $('join').disabled = !on || joining;
-  $('openList').replaceChildren(...(list.length ? list.map(r => { const b = el('button', '', r.n >= 6 ? 'Full' : 'Join'); b.disabled = r.n >= 6 || joining; b.onclick = () => enter(r.c); return el('li', '', el('span', 'who', `${r.who}'s room`, el('small', '', `${r.n} of 6 drivers${r.busy ? ', racing now' : ''}`)), b); }) : [el('li', '', on ? 'No open rooms yet. Create one and invite someone.' : 'Rooms appear here once you are connected.')]));
+  $('openList').replaceChildren(...(list.length ? list.map(r => { const b = el('button', '', r.n >= 6 ? 'Full' : 'Join'); b.disabled = r.n >= 6 || joining; b.onclick = () => enter(r.c); return el('li', '', el('span', 'who', `${r.who}'s room`, el('small', '', `${r.n} of 6 drivers${r.busy ? ', racing now' : ''}`)), b); }) : [el('li', '', on ? 'No open rooms yet. Create one and invite someone.' : WEB ? 'No rooms yet.' : 'Rooms appear here once you are connected.')]));
 }
 
 // ---------- rooms ----------
@@ -1756,12 +1765,12 @@ drawFriends();
   const user = await use('user'); uid = await user?.id() ?? null; editor = await user?.canEdit() ?? false;
   if (uid && profUid && profUid !== uid) { prof = clean({ name: prof.name }); pend = none(); } if (uid) profUid = uid; keep(); showDriver();
   use('db').then(async d => {
-    db = d; if (!d) { boardState = 'The shared leaderboard needs a signed-in Claude account. Your EXP is kept in this browser.'; return drawBoard(); }
+    db = d; if (!d) { boardState = WEB ? 'There is no shared leaderboard on this site yet. Your EXP and rank are saved in this browser.' : 'The shared leaderboard needs a signed-in Claude account. Your EXP is kept in this browser.'; return drawBoard(); }
     d.collection('players').orderBy('exp', 'desc').limit(100).onSnapshot(s => { boardRows = s.docs.map(x => ({ id: x.id, ...clean(x.data()) })); boardLive = boardLive || !s.metadata.fromCache; boardState = boardRows.length || !boardLive ? '' : 'No one has finished a race yet. Be the first.'; if (!$('board').hidden) drawBoard(); relay(); }, () => { boardState = 'The leaderboard is out of reach. Reload to try again.'; drawBoard(); });
     if (!uid) return; try { const s = await d.doc('players/' + uid).get(); if (s.exists) { const v = clean(s.data()); if (v.exp >= prof.exp) prof = v; keep(); showDriver(); hello(); } if (pend.races || prof.exp > (s.exists ? clean(s.data()).exp : 0)) sync(); } catch {}
   });
   lobby = await use('room'); clearTimeout(slow);
-  if (!lobby) { note('Rooms need a signed-in Claude account that has been invited to this game. Solo races still work.'); return drawFriends(); }
+  if (!lobby) { note(WEB ? 'Online rooms are not open on this site yet. Races against computer drivers and the story work now.' : 'Rooms need a signed-in Claude account that has been invited to this game. Solo races still work.'); return drawFriends(); }
   hello(); lobby.onPeers(() => { if (!$('friends').hidden) drawFriends(); relay(); }, () => { lobbyDead = true; note('Online play is not available for this account. Ask the owner to invite you by email.'); drawFriends(); });
   if (invited()) enter(invited()); else note(''); drawFriends();
 })();
