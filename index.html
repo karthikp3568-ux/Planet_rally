@@ -339,7 +339,7 @@ body:has(#paused:not([hidden])) #hud{visibility:hidden}#paused{background:rgba(2
 
 <div id="profile" class="screen page" hidden><div class="panel" id="profBox">
   <div class="drv"><span id="myBadge"></span><div><input id="driver" maxlength="16" aria-label="Driver name" autocomplete="off"><div class="bar"><i id="myBar"></i></div><small><b id="myRank"></b> <span id="myExp"></span></small></div></div>
-  <div id="profBody"></div></div><div id="profCar"><small>Equipped</small><b id="profName"></b><button id="profGarage">Change it in the garage</button></div></div>
+  <div id="profBody"></div><div id="cloudBox"></div></div><div id="profCar"><small>Equipped</small><b id="profName"></b><button id="profGarage">Change it in the garage</button></div></div>
 
 <div id="settings" class="screen page" hidden><div id="setBox"><nav id="setRail" aria-label="Settings sections"></nav><section id="setPane" aria-labelledby="setName"><div id="setHead"><h2 id="setName">Gameplay</h2><button id="setPart">Reset section</button></div><div id="setList"></div></section><div id="setFoot"><p id="setHelp">Changes save by themselves.</p><button id="setReset">Reset everything</button></div></div></div>
 <div id="story" class="screen mid" hidden><div class="card"><h2 id="storyTitle"></h2><div id="storyText"></div><div class="row" id="storyBtns"></div></div></div>
@@ -351,6 +351,8 @@ body:has(#paused:not([hidden])) #hud{visibility:hidden}#paused{background:rgba(2
 <div id="said" hidden role="dialog" aria-modal="true" aria-labelledby="saidT"><div><h2 id="saidT">What was said</h2><ol id="saidList" tabindex="0" aria-label="Lines so far"></ol><button id="saidClose" class="go">Close</button></div></div>
 <div id="results" class="screen mid" hidden><div class="card"><h2 id="resTitle"></h2><p id="resNote"></p><div id="gain"></div><ol id="resList"></ol><div class="row"><button class="go" id="again">Race again</button><button id="toMenu">Menu</button></div></div></div>
 
+<script src="cloud-config.js"></script>
+<script src="cloud.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -1765,7 +1767,7 @@ drawFriends();
   const user = await use('user'); uid = await user?.id() ?? null; editor = await user?.canEdit() ?? false;
   if (uid && profUid && profUid !== uid) { prof = clean({ name: prof.name }); pend = none(); } if (uid) profUid = uid; keep(); showDriver();
   use('db').then(async d => {
-    db = d; if (!d) { boardState = WEB ? 'There is no shared leaderboard on this site yet. Your EXP and rank are saved in this browser.' : 'The shared leaderboard needs a signed-in Claude account. Your EXP is kept in this browser.'; return drawBoard(); }
+    db = d; if (!d) { boardState = WEB ? 'There is no shared leaderboard on this site yet. Your own EXP and rank are on your profile.' : 'The shared leaderboard needs a signed-in Claude account. Your EXP is kept in this browser.'; return drawBoard(); }
     d.collection('players').orderBy('exp', 'desc').limit(100).onSnapshot(s => { boardRows = s.docs.map(x => ({ id: x.id, ...clean(x.data()) })); boardLive = boardLive || !s.metadata.fromCache; boardState = boardRows.length || !boardLive ? '' : 'No one has finished a race yet. Be the first.'; if (!$('board').hidden) drawBoard(); relay(); }, () => { boardState = 'The leaderboard is out of reach. Reload to try again.'; drawBoard(); });
     if (!uid) return; try { const s = await d.doc('players/' + uid).get(); if (s.exists) { const v = clean(s.data()); if (v.exp >= prof.exp) prof = v; keep(); showDriver(); hello(); } if (pend.races || prof.exp > (s.exists ? clean(s.data()).exp : 0)) sync(); } catch {}
   });
@@ -5200,7 +5202,7 @@ function drawProfile() {
   const t = total(), n = (a, b) => el('div', '', el('b', '', a), el('small', '', b)), fav = mine_.presets.find(p => p.id === mine_.fav), nums = el('div', 'nums'), goals = el('div', 'goals'), cs = el('div', 'cards'), done = GOALS.filter(g => stat.got[g[0]]).length; showDriver(); placeCar(); $('profName').textContent = mine_.name; D = mine_.cur;
   nums.append(n(String(t.races), 'Races'), n(String(t.wins), 'Wins'), n(String(Math.max(0, t.races - t.wins)), 'Losses'), n(stat.lap ? fmt(stat.lap) : 'None yet', 'Best lap'), n(km(stat.dist), 'Distance'), n(`${story.done ? 9 : story.core} of 9`, 'Story cores')); goals.append(...GOALS.map(([a, b]) => el('div', stat.got[a] ? 'got' : '', el('b', '', a), b))); cs.append(...savedCards(false));
   const m = el('p', '', story.done ? 'The Last Light is complete.' : `The Last Light: ${WORLDS[story.w].n}, ${story.leg ? 'ready to fly to ' + WORLDS[story.w + 1].n : `mission ${story.m + 1} of ${chapter_(story.w).length}`}. ${story.opt.length} bonus goals and ${story.echo.length} memories.`);
-  $('profBody').replaceChildren(nums, el('h3', '', 'Story'), m, el('h3', '', `Goals, ${done} of ${GOALS.length}`), goals, el('h3', '', 'Favourite design'), el('p', '', fav ? fav.name : 'Mark one of your saved designs as favourite.'), el('h3', '', 'Saved designs'), mine_.presets.length ? cs : el('p', '', 'Save a design in the garage and it shows up here.'), el('p', 'fine', 'Best lap and distance count from this update on, and stay in this browser.'));
+  $('profBody').replaceChildren(nums, el('h3', '', 'Story'), m, el('h3', '', `Goals, ${done} of ${GOALS.length}`), goals, el('h3', '', 'Favourite design'), el('p', '', fav ? fav.name : 'Mark one of your saved designs as favourite.'), el('h3', '', 'Saved designs'), mine_.presets.length ? cs : el('p', '', 'Save a design in the garage and it shows up here.'), el('p', 'fine', 'Best lap and distance count from this update on.'));
 }
 $('profGarage').onclick = () => go('garage');
 
